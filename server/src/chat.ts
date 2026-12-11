@@ -60,15 +60,15 @@ export function routeModel(question: string, hits: Hit[], requested: string): { 
     const m = findModel(requested);
     if (m) return { model: m, route: "Chosen by you" };
   }
-  const docs = new Set(hits.map((h) => h.docId)).size;
-  const complex = COMPLEX.test(question) || question.length > 220 || docs >= 3;
+  // Not "hits span 3+ documents": top-k retrieval pulls from several files even for a one-fact lookup.
+  const complex = COMPLEX.test(question) || question.length > 220;
   const order = complex ? (["balanced", "best", "fast"] as const) : (["fast", "balanced", "best"] as const);
   for (const tier of order) {
     const m = models.find((x) => x.tier === tier);
     if (m)
       return {
         model: m,
-        route: complex ? `Auto: needs reasoning${docs >= 3 ? ` across ${docs} documents` : ""}` : "Auto: direct lookup, cheapest model",
+        route: complex ? "Auto: needs reasoning, stronger model" : "Auto: direct lookup, cheapest model",
       };
   }
   return null;

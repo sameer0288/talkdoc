@@ -131,9 +131,12 @@ describe("model routing", () => {
   it("uses the cheap model for simple lookups", () => {
     expect(routeModel("What is the hotel limit?", [hit("a")], "auto")?.model.tier).toBe("fast");
   });
-  it("escalates for comparisons and multi-document questions", () => {
+  it("escalates for comparisons and cross-document questions", () => {
     expect(routeModel("Compare v1 and v2 limits", [hit("a")], "auto")?.model.tier).toBe("balanced");
-    expect(routeModel("hotel?", [hit("a"), hit("b"), hit("c")], "auto")?.model.tier).toBe("balanced");
+    expect(routeModel("Summarise risks across all documents", [hit("a")], "auto")?.model.tier).toBe("balanced");
+  });
+  it("does not escalate just because retrieval touched several documents", () => {
+    expect(routeModel("hotel limit?", [hit("a"), hit("b"), hit("c")], "auto")?.model.tier).toBe("fast");
   });
   it("honours an explicit choice and ignores unknown model ids", () => {
     expect(routeModel("x", [], "claude-opus-5-5")?.model.id).toBe("claude-opus-5-5");
