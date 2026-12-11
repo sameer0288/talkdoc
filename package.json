@@ -8,7 +8,8 @@
     "start": "concurrently -k -n api,web -c blue,magenta \"npm --prefix server start\" \"npm --prefix web start\"",
     "test": "npm --prefix server test",
     "typecheck": "npm --prefix server run typecheck && npm --prefix web run typecheck",
-    "eval": "npm --prefix server run eval"
+    "eval": "npm --prefix server run eval",
+    "seed": "npm --prefix server run seed"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

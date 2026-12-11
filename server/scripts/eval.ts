@@ -18,6 +18,8 @@ const { createApp } = await import("../src/app.js");
 const { availableModels } = await import("../src/config.js");
 const { CASES } = await import("./eval-cases.js");
 const { db } = await import("../src/db.js");
+const { verifyProviders } = await import("../src/llm.js");
+await verifyProviders();
 
 const agent = request.agent(createApp());
 await agent.post("/api/auth/signup").send({ email: "eval@example.com", password: "evaluation-only" });
@@ -36,8 +38,11 @@ for (;;) {
 console.log(`Indexed ${ids.length} documents.\n`);
 
 const only = process.env.EVAL_MODELS?.split(",");
+if (!availableModels().length) throw new Error("No models configured. Set ANTHROPIC_API_KEY and/or GEMINI_API_KEY.");
+// EVAL_MODELS=auto → only the Auto router row. EVAL_DELAY_MS paces requests for free-tier rate limits (e.g. 13000 for 5 req/min).
 const models = availableModels().filter((m) => !only || only.includes(m.id));
-if (!models.length) throw new Error("No models configured. Set ANTHROPIC_API_KEY and/or GEMINI_API_KEY.");
+const delay = Number(process.env.EVAL_DELAY_MS ?? 0);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const parse = (text: string) => {
   const ev: Record<string, unknown> = {};
@@ -59,6 +64,7 @@ for (const model of [{ id: "auto", label: "Auto router" }, ...models]) {
   const failures: string[] = [];
   for (const c of CASES) {
     db.exec("DELETE FROM answer_cache"); // measure the model, not the cache
+    if (delay) await sleep(delay);
     const r = await agent
       .post("/api/chat")
       .send({ question: c.question, model: model.id })
@@ -68,7 +74,17 @@ for (const model of [{ id: "auto", label: "Auto router" }, ...models]) {
         res.on("data", (x: Buffer) => (s += x.toString()));
         res.on("end", () => cb(null, s));
       });
-    const ev = parse(r.body as string);
+    let ev = parse(r.body as string);
+    if (!ev.done && /rate limiting/i.test(ev.error?.error ?? "")) {
+      await sleep(65_000);
+      db.exec("DELETE FROM answer_cache");
+      const r2 = await agent.post("/api/chat").send({ question: c.question, model: model.id }).buffer(true).parse((res, cb) => {
+        let t = "";
+        res.on("data", (x: Buffer) => (t += x.toString()));
+        res.on("end", () => cb(null, t));
+      });
+      ev = parse(r2.body as string);
+    }
     if (!ev.done) {
       failures.push(`${c.question} → ERROR ${ev.error?.error}`);
       continue;
