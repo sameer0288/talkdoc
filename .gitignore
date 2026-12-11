@@ -10,3 +10,4 @@ dist
 eval-output.txt
 build-web.log
 docker-build.log
+private/
