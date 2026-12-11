@@ -6,8 +6,9 @@ import type { Message, Source } from "@/lib/api";
 /** Highlight the words and numbers of the passage that also appear in the answer, so the match is visible at a glance. */
 function Highlighted({ text, answer }: { text: string; answer: string }) {
   const terms = useMemo(() => {
-    const set = new Set((answer.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,%-]{3,}/gu) ?? []).map((t) => t.replace(/[.,]+$/, "")));
-    return set;
+    // Words of 4+ letters, plus every number however short: figures are what users verify.
+    const tokens = (answer.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.,%-]*/gu) ?? []).map((t) => t.replace(/[.,]+$/, ""));
+    return new Set(tokens.filter((t) => t.length >= 4 || /\d/.test(t)));
   }, [answer]);
   const parts = text.split(/([\p{L}\p{N}][\p{L}\p{N}.,%-]*)/u);
   return (
