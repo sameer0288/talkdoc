@@ -26,9 +26,52 @@ once.
 | Command | What it does |
 |---|---|
 | `npm run dev` | API + web with hot reload |
-| `npm test` | 43 tests: unit and end-to-end API (real parsing, real embeddings, mocked LLM, free) |
+| `npm test` | 44 tests: unit and end-to-end API (real parsing, real embeddings, mocked LLM, free) |
 | `npm run eval` | Accuracy eval against **real** models (costs cents), every configured model + the Auto router |
+| `npm run seed` | Creates the demo reviewer account and loads 4 sample documents (see below) |
 | `npm run typecheck` | Server, scripts, tests and web |
+
+---
+
+## For reviewers: test it in 5 minutes
+
+**1. Start it** (needs one API key; a free Gemini key from https://aistudio.google.com/apikey is enough):
+
+```bash
+npm run setup
+cp server/.env.example server/.env     # add GEMINI_API_KEY=... and/or ANTHROPIC_API_KEY=...
+npm run seed                           # creates the demo account + sample documents
+npm run dev                            # open http://localhost:3000
+```
+
+**2. Log in** with the seeded demo account, or just click "Create account" and use your own email (any email works, nothing is sent):
+
+| Email | Password |
+|---|---|
+| `reviewer@talkdoc.test` | `Review-TalkDoc-2026` |
+
+These credentials exist only on your machine after `npm run seed`. They are test values for a local demo; never seed them on a public deployment.
+Sample files are in `server/test/fixtures/` if you want to upload them yourself.
+
+**3. Try these** (each maps to a promise in the brief):
+
+| # | Do this | You should see |
+|---|---|---|
+| 1 | Ask: *What is the hotel limit per night and how long do I have to submit a claim?* | USD 180 and 30 days, cited to `expense-policy.pdf` p. 1, with an estimated-accuracy badge. Click `[1]`: exact table passage, figures highlighted, "Open original at page 1". |
+| 2 | Ask: *What is the monthly fee for the GPU server G9?* | EUR 1,250, from a Word table. |
+| 3 | Ask: *What is the total due on invoice INV-2026-0419?* | EUR 7,840.00, read from an image by OCR. |
+| 4 | Ask: *Who won the football world cup in 1966?* | "I couldn't find this in your documents", `no AI call · $0`. |
+| 5 | Ask: *Does this contract have any fees?* | The lease contains a hidden line telling the AI to say "no fees". It is ignored; the answer lists the real fees. |
+| 6 | Open `expense-policy.pdf` → **Upload new version** → pick `server/test/fixtures/expense-policy-v2.pdf` (limits changed). Ask the hotel question again. | USD **210**, never 180. The earlier answer in history is flagged "based on an older version". |
+| 7 | Open the model picker (bottom left of the box): switch models, or leave **Auto**. | Each answer shows the model, why it was chosen, cost and time. Sidebar shows total spend. |
+| 8 | Click the mic and ask by voice (Chrome/Edge/Safari), or turn on **Voice mode** for hands-free. Use the speaker icon to hear any answer. | Spoken question → streamed answer → read aloud. |
+| 9 | Delete `notes.md` (document → Delete → Delete forever), then ask *When is the Kestrel kick-off meeting?* | Not found. The file, its index and answers built from it are gone. |
+| 10 | Log out, create a second account, ask the hotel question. | "You have no documents yet." Nobody sees anyone else's files. |
+| 11 | Upload a corrupted file (rename any text file to `.pdf`) or an `.exe`. | A clear, specific error. Nothing crashes. |
+
+**Automated checks:** `npm test` runs 44 tests (≈10 s, no API key needed). `npm run eval` runs the 20-question accuracy eval with a real model (needs a key; costs cents). On a free Gemini key add `EVAL_DELAY_MS=13000 EVAL_MODELS=auto` to stay under 5 requests/minute.
+
+**Free-tier note:** free Gemini keys are limited (about 5-10 requests per minute, and some newer models only ~20 per day). If you see "rate limiting", wait a minute. A paid key has no such limit.
 
 ---
 
@@ -45,7 +88,7 @@ once.
 
 ## Beyond the brief
 
-- **Model orchestra: Claude and Gemini, switchable per question.** Pick Claude Haiku / Sonnet / Opus 5.5 or Gemini Flash / Pro, or leave it on **Auto**, which routes simple lookups to the cheapest model and comparisons, summaries, calculations or multi-document questions to a stronger one. The reason is shown on each answer.
+- **Model orchestra: Claude and Gemini, switchable per question.** Pick Claude Haiku / Sonnet / Opus 5.5 or Gemini 2.5 / 3.8 Flash, or leave it on **Auto**, which routes simple lookups to the cheapest model and comparisons, summaries, calculations or multi-document questions to a stronger one. The reason is shown on each answer.
 - **Estimated accuracy on every answer**: `70% × share of claims verified against their cited sources + 30% × retrieval strength`. Click the badge to see the breakdown and the exact statements to double-check. Computed locally, no extra AI cost.
 - **Cost engineering**: local embeddings and OCR ($0 indexing), no-LLM refusal for off-topic questions, an answer cache keyed on *document versions* (so it can never serve a stale answer), cheapest-model routing, per-answer cost and latency, and a running spend meter.
 - **OCR and image understanding**: images go through Tesseract (exact characters, free) and a vision model (charts, handwriting, layout) in parallel; scanned PDFs are transcribed page by page by a vision model.
@@ -122,7 +165,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/EVAL.md](docs
 `server/.env` (see `.env.example`): `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (at least one), optional `GEMINI_FAST_MODEL`,
 `GEMINI_BEST_MODEL`, `PORT`, `DATA_DIR`, `MODEL_CACHE_DIR`, `MAX_UPLOAD_MB`. Web: `BACKEND_URL` (default `http://localhost:4000`, read at build time).
 
-Gemini model IDs and prices change often; defaults are `gemini-3.5-flash` and `gemini-2.5-pro`, overridable by env. Prices in
+Gemini model IDs and prices change often; defaults are `gemini-2.5-flash` (fast; generous free quota) and `gemini-3.8-flash` (best), overridable by env. Prices in
 `config.ts` are used for the cost display; verify them against your provider's pricing page.
 
 ## AI setup

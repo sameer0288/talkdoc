@@ -108,5 +108,9 @@ for (const model of [{ id: "auto", label: "Auto router" }, ...models]) {
 
 console.log("\n| Model | Correct | Avg confidence (right / wrong) | Total cost | Avg latency |\n|---|---|---|---|---|");
 console.log(rows.join("\n"));
-fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true });
+try {
+  fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true });
+} catch {
+  /* Windows keeps the SQLite file locked until exit; the OS temp folder cleans it up */
+}
 process.exit(0);

@@ -39,7 +39,7 @@ export const MODELS: ModelInfo[] = [
   { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", provider: "anthropic", tier: "fast", inPrice: 0.1, outPrice: 0.5 },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", provider: "anthropic", tier: "balanced", inPrice: 2, outPrice: 10 },
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", provider: "anthropic", tier: "best", inPrice: 4, outPrice: 20 },
-  geminiModel(env.GEMINI_FAST_MODEL ?? "gemini-3.5-flash", "fast", 0.3, 2.5),
+  geminiModel(env.GEMINI_FAST_MODEL ?? "gemini-2.5-flash", "fast", 0.3, 2.5),
   geminiModel(env.GEMINI_BEST_MODEL ?? "gemini-3.8-flash", "best", 0.5, 3),
 ];
 

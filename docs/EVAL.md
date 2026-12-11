@@ -2,7 +2,7 @@
 
 ## 1. Automated tests (`npm test`, free, deterministic)
 
-43 tests in `server/test/`:
+44 tests in `server/test/`:
 
 - **unit.test.ts**: PDF table reconstruction, Word table rows, HTML sanitising, scanned-PDF page splitting, file-type
   allowlist, chunking (page boundaries, overlap, table rows intact, giant lines, empty pages), FTS query sanitising
@@ -46,7 +46,19 @@ Run it with your keys:
 
 ```bash
 npm run eval                                   # all configured models + Auto
-EVAL_MODELS=claude-haiku-5-5,gemini-3.5-flash npm run eval
+EVAL_MODELS=claude-haiku-5-5,gemini-2.5-flash npm run eval
 ```
 
-Results table: _paste the output here after running with real keys._
+### Results (2026-12-11, free Gemini key, Auto router)
+
+`EVAL_MODELS=auto EVAL_DELAY_MS=8000 npm run eval`
+
+| Model | Correct | Avg confidence (right / wrong) | Total cost | Avg latency |
+|---|---|---|---|---|
+| Auto router (routed to Gemini 2.5 Flash) | 20/20 (100%) | 84 / none wrong | $0.0066 | 3.9 s |
+
+How to read this honestly: all 15 answerable questions returned the right figure with a citation and all 5 unanswerable
+ones were refused (including the prompt-injection trap). But it is a small, easy set built from four short documents, run on
+one model, so it shows the pipeline works end to end, not that accuracy is 100% on real 200-page documents. There were no
+wrong answers, so how well the confidence score separates right from wrong is **not yet measured**. Claude models were not
+evaluated (the Anthropic key available during development was rejected).
