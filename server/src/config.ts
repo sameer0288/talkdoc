@@ -26,15 +26,27 @@ export interface ModelInfo {
   outPrice: number;
 }
 
+const geminiModel = (id: string, tier: Tier, inPrice: number, outPrice: number): ModelInfo => ({
+  id,
+  label: `Gemini ${id.replace(/^gemini-/, "").replace(/-/g, " ")}`.replace(/\b[a-z]/g, (c, i) => (i > 6 ? c.toUpperCase() : c)),
+  provider: "gemini",
+  tier,
+  inPrice,
+  outPrice,
+});
+
 export const MODELS: ModelInfo[] = [
   { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", provider: "anthropic", tier: "fast", inPrice: 0.1, outPrice: 0.5 },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", provider: "anthropic", tier: "balanced", inPrice: 2, outPrice: 10 },
   { id: "claude-opus-5-5", label: "Claude Opus 5.5", provider: "anthropic", tier: "best", inPrice: 4, outPrice: 20 },
-  { id: env.GEMINI_FAST_MODEL ?? "gemini-3.5-flash", label: "Gemini Flash", provider: "gemini", tier: "fast", inPrice: 0.3, outPrice: 2.5 },
-  { id: env.GEMINI_BEST_MODEL ?? "gemini-2.5-pro", label: "Gemini Pro", provider: "gemini", tier: "best", inPrice: 1.25, outPrice: 10 },
+  geminiModel(env.GEMINI_FAST_MODEL ?? "gemini-3.5-flash", "fast", 0.3, 2.5),
+  geminiModel(env.GEMINI_BEST_MODEL ?? "gemini-3.8-flash", "best", 0.5, 3),
 ];
 
-export const hasProvider = (p: Provider) => (p === "anthropic" ? !!config.anthropicKey : !!config.geminiKey);
+const disabled = new Set<Provider>();
+/** Called when a provider rejects its key, so Auto routing and the model picker stop offering it. */
+export const disableProvider = (p: Provider) => void disabled.add(p);
+export const hasProvider = (p: Provider) => !disabled.has(p) && (p === "anthropic" ? !!config.anthropicKey : !!config.geminiKey);
 export const availableModels = () => MODELS.filter((m) => hasProvider(m.provider));
 export const findModel = (id: string) => availableModels().find((m) => m.id === id);
 

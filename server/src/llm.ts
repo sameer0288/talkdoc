@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GoogleGenAI } from "@google/genai";
-import { availableModels, config, type ModelInfo } from "./config.js";
+import { availableModels, config, disableProvider, type ModelInfo, type Provider } from "./config.js";
 
 // baseURL pinned so a stray ANTHROPIC_BASE_URL in the shell can't reroute private documents.
 const anthropic = () => new Anthropic({ apiKey: config.anthropicKey, baseURL: "https://api.anthropic.com" });
@@ -139,4 +139,26 @@ export function friendlyLlmError(e: unknown): string {
   if (/api key|permission|401|403/i.test(msg)) return "The AI provider rejected the API key. Check server configuration.";
   if (/429|quota|rate/i.test(msg)) return "The AI provider is rate limiting us. Try again in a moment.";
   return "The AI provider failed to answer. Try again or switch model.";
+}
+
+const isAuthError = (e: unknown) =>
+  e instanceof Anthropic.AuthenticationError ||
+  e instanceof Anthropic.PermissionDeniedError ||
+  /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|UNAUTHENTICATED/i.test(e instanceof Error ? e.message : "");
+
+/** One tiny request per configured provider at boot. A rejected key is switched off instead of failing every question. */
+export async function verifyProviders(log: (m: string) => void = console.log) {
+  for (const provider of ["anthropic", "gemini"] as Provider[]) {
+    const model = availableModels().filter((m) => m.provider === provider).sort((a, b) => a.inPrice - b.inPrice)[0];
+    if (!model) continue;
+    try {
+      await streamChat({ model, system: "Reply with OK.", messages: [{ role: "user", content: "ping" }], maxTokens: 64 });
+      log(`  ✓ ${provider} key works (${model.label})`);
+    } catch (e) {
+      if (isAuthError(e)) {
+        disableProvider(provider);
+        log(`  ✗ ${provider} key was rejected. ${provider} models are disabled. Fix the key in server/.env.`);
+      } else log(`  ? ${provider} could not be verified (${friendlyLlmError(e)}). Keeping it enabled.`);
+    }
+  }
 }
