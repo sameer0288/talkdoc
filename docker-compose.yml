@@ -1,0 +1,18 @@
+# One command: docker compose up --build   → http://localhost:3000
+services:
+  api:
+    build: ./server
+    env_file: ./server/.env
+    volumes:
+      - talkdoc-data:/data
+  web:
+    build:
+      context: ./web
+      args:
+        BACKEND_URL: http://api:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+volumes:
+  talkdoc-data:
